@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+import os
 import sys
 import threading
 import time
@@ -11,6 +12,7 @@ import cv2
 import numpy as np
 import torch
 from facenet_pytorch import MTCNN
+from huggingface_hub import hf_hub_download
 
 APP_ROOT = Path(__file__).resolve().parent.parent
 if str(APP_ROOT) not in sys.path:
@@ -32,16 +34,35 @@ IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 DEFAULT_MODEL_PATH = APP_ROOT / "saved_models" / "best_deepfake_model.pth"
+HF_MODEL_REPO_ID = os.getenv("HF_MODEL_REPO_ID", "sinipinnikalyan/deepfake-detector-model")
+HF_MODEL_FILENAME = os.getenv("HF_MODEL_FILENAME", "best_deepfake_model.pth")
+
+
+def download_model_checkpoint() -> Path:
+    """Resolve a local checkpoint or download the public checkpoint from Hugging Face."""
+    local_override = os.getenv("MODEL_CHECKPOINT_PATH")
+    if local_override:
+        local_path = Path(local_override)
+        if local_path.is_file():
+            return local_path
+        raise FileNotFoundError(f"MODEL_CHECKPOINT_PATH does not exist: {local_path}")
+
+    downloaded_path = hf_hub_download(
+        repo_id=HF_MODEL_REPO_ID,
+        filename=HF_MODEL_FILENAME,
+        repo_type="model",
+    )
+    return Path(downloaded_path)
 # ==================================================================================
 
 
 def load_detector_model(
-    model_path: str | Path = DEFAULT_MODEL_PATH,
+    model_path: str | Path | None = None,
     lstm_hidden: int = 256,
     dropout: float = 0.4,
 ) -> tuple[DualBranchBiLSTMDetector, dict[str, Any]]:
     """Load DualBranchBiLSTMDetector weights safely onto CPU."""
-    resolved_path = Path(model_path)
+    resolved_path = Path(model_path) if model_path is not None else download_model_checkpoint()
     if not resolved_path.is_file():
         raise FileNotFoundError(f"Model checkpoint not found: {resolved_path}")
 
