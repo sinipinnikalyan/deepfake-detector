@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from inference.predictor import (
-    DEFAULT_MODEL_PATH,
+    download_model_checkpoint,
     DEFAULT_THRESHOLD,
     SEQ_LENGTH,
     DeepfakePredictor,
@@ -87,7 +87,8 @@ st.markdown(
 # ==================== CACHED MODEL LOADING ====================
 @st.cache_resource(show_spinner="Loading Dual-Branch Bi-LSTM model on CPU...")
 def get_cached_detector():
-    return load_detector_model(DEFAULT_MODEL_PATH)
+    checkpoint_path = download_model_checkpoint()
+    return load_detector_model(checkpoint_path)
 
 
 @st.cache_resource(show_spinner="Initializing MTCNN face detector on CPU...")
@@ -261,18 +262,6 @@ def main() -> None:
         "Upload a video clip to analyze spatial facial artifacts (**EfficientNet-B0**) and "
         "high-frequency noise residuals (**SRM Filter + CNN**) across time using a **Bidirectional LSTM**."
     )
-
-    if not DEFAULT_MODEL_PATH.is_file():
-        st.warning(
-            "The application code is deployed, but the trained model checkpoint "
-            "has not yet been added to this repository. Video inference is disabled "
-            "until saved_models/best_deepfake_model.pth is uploaded."
-        )
-        st.info(
-            "The model file is intentionally not replaced with a placeholder. "
-            "A real checkpoint is required for valid predictions."
-        )
-        st.stop()
 
     try:
         predictor = get_predictor()
